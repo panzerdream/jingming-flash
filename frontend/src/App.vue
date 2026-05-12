@@ -4,6 +4,9 @@ import { marked } from 'marked'
 
 marked.setOptions({ breaks: true, gfm: true })
 
+// 生产环境通过 import.meta.env.VITE_API_BASE 配置 API 前缀（如 /jingming/api）
+const API_BASE = import.meta.env.VITE_API_BASE || '/api'
+
 const messages = ref([])
 const inputText = ref('')
 const isLoading = ref(false)
@@ -44,7 +47,7 @@ async function sendMessage() {
   const botIndex = messages.value.length - 1
 
   try {
-    const response = await fetch('/api/query', {
+    const response = await fetch(`${API_BASE}/query`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ query: text, session_id: sessionId.value }),
@@ -128,6 +131,28 @@ function quickAsk(query) {
   inputText.value = query
   sendMessage()
 }
+
+// ===== 根据实际时间自动切换背景主题 =====
+function getTimeBasedTheme() {
+  const h = new Date().getHours()
+  if (h >= 6 && h < 12) return 'light'    // 早晨 → 明亮
+  if (h >= 12 && h < 18) return 'summer'  // 下午 → 温暖
+  return 'night'                           // 18:00~5:59 → 星空
+}
+
+const currentTheme = ref(getTimeBasedTheme())
+
+onMounted(() => {
+  document.documentElement.dataset.theme = currentTheme.value
+  // 每小时检查一次，自动切换
+  setInterval(() => {
+    const newTheme = getTimeBasedTheme()
+    if (newTheme !== currentTheme.value) {
+      currentTheme.value = newTheme
+      document.documentElement.dataset.theme = newTheme
+    }
+  }, 60000) // 每分钟检查一次，但只有整点切换时才真正变化
+})
 </script>
 
 <template>
@@ -184,7 +209,7 @@ function quickAsk(query) {
             <div v-else class="bubble-content">{{ msg.content }}</div>
             <span v-if="isLoading && i === messages.length - 1 && msg.role === 'bot' && !msg.content" class="typing-cursor">▍</span>
           </div>
-          <div v-if="msg.intent && msg.role === 'bot'" class="intent-tag">
+          <div v-if="msg.role === 'bot' && false" class="intent-tag">
             <span class="intent-icon">{{ getIntentIcon(msg.intent) }}</span>
             <span class="intent-text">{{ getIntentLabel(msg.intent) }}</span>
           </div>
@@ -235,28 +260,28 @@ function quickAsk(query) {
 @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
 
 :root {
-  --soil-dark: #5D3A1A;
-  --soil-mid: #8B4513;
-  --soil-light: #A0522D;
-  --wood: #C8A87C;
-  --wood-light: #DEB887;
-  --parchment: #F0D9A0;
-  --parchment-dark: #E0C88E;
-  --cream: #FFF5E0;
-  --grass-dark: #3B5323;
-  --grass-mid: #4A6B2E;
-  --grass-light: #6B8E23;
-  --grass-bright: #7CB342;
-  --sunset: #D96C06;
-  --sunset-light: #F0A050;
-  --sky-blue: #5B9BD5;
-  --sky-light: #8EC8F0;
-  --night: #2C3E2D;
-  --gold: #DAA520;
-  --gold-light: #F0D060;
-  --heart-red: #CC4444;
-  --user-bubble-bg: #C8D8E8;
-  --user-bubble-border: #5B9BD5;
+  /* === 像素风新配色：温暖柔和，与背景协调 === */
+  --p-green:       #3a7d4a;
+  --p-green-dark:  #2d5e38;
+  --p-green-light: #5a9e68;
+  --p-amber:       #c47a32;
+  --p-amber-light: #da9a55;
+  --p-wood:        #d4b896;
+  --p-wood-light:  #e6d0b4;
+  --p-parchment:   #f0e0c8;
+  --p-parchment-dark: #e0d0b0;
+  --p-cream:       #fff5e8;
+  --p-soil:        #5a3a22;
+  --p-soil-mid:    #8b5e3c;
+  --p-soil-light:  #a87c58;
+  --p-gold:        #d4a030;
+  --p-gold-light:  #e8c060;
+  --p-night:       #1a2a35;
+  --p-night-light: #2a3a48;
+  --p-user-bg:     #c8d8e8;
+  --p-user-border: #5b9bd5;
+  --p-text:        #3a2a1a;
+  --p-text-muted:  #7a6040;
 
   --pixel-border-size: 3px;
   --pixel-shadow-offset: 4px;
@@ -271,11 +296,52 @@ function quickAsk(query) {
 }
 
 body {
-  background: #2C3E2D;
   font-family: var(--font-body);
-  color: #3B2F2F;
+  color: var(--p-text);
   overflow: hidden;
   image-rendering: pixelated;
+}
+
+/* ===== 主题背景 ===== */
+html[data-theme="light"] body {
+  background: url('./assets/stardew-bg-light.png') no-repeat center center fixed;
+  background-size: cover;
+}
+html[data-theme="summer"] body {
+  background: url('./assets/stardew-bg-summer.png') no-repeat center center fixed;
+  background-size: cover;
+}
+html[data-theme="night"] body {
+  background: url('./assets/stardew-bg-night.png') no-repeat center center fixed;
+  background-size: cover;
+}
+
+/* ===== 各主题容器颜色 ===== */
+html[data-theme="light"] .game-container {
+  background: rgba(212, 184, 150, 0.72);
+}
+html[data-theme="summer"] .game-container {
+  background: rgba(220, 190, 155, 0.70);
+}
+html[data-theme="night"] .game-container {
+  background: rgba(26, 42, 53, 0.78);
+}
+
+html[data-theme="night"] .chat-area {
+  background: rgba(42, 58, 72, 0.55);
+}
+html[data-theme="night"] .msg-bubble.bot {
+  background: rgba(240, 225, 200, 0.92);
+  color: var(--p-text);
+}
+html[data-theme="night"] .hud-bar {
+  background: rgba(26, 42, 53, 0.80);
+}
+html[data-theme="night"] .game-header {
+  background: linear-gradient(180deg, rgba(58, 125, 74, 0.90) 0%, rgba(45, 94, 56, 0.95) 100%);
+}
+html[data-theme="night"] .game-footer {
+  background: linear-gradient(0deg, rgba(45, 94, 56, 0.92) 0%, rgba(58, 125, 74, 0.85) 100%);
 }
 
 #app {
@@ -286,6 +352,7 @@ body {
   align-items: center;
 }
 
+/* ===== CONTAINER ===== */
 .game-container {
   width: 100%;
   max-width: 860px;
@@ -293,13 +360,13 @@ body {
   max-height: 900px;
   display: flex;
   flex-direction: column;
-  background: var(--wood);
-  border: var(--pixel-border-size) solid var(--soil-dark);
+  background: rgba(212, 184, 150, 0.72);
+  border: var(--pixel-border-size) solid var(--p-soil);
   box-shadow:
     inset -2px -2px 0 0 rgba(0,0,0,0.3),
     inset 2px 2px 0 0 rgba(255,255,255,0.15),
-    0 0 0 var(--pixel-border-size) var(--soil-mid),
-    0 0 0 2px var(--soil-dark),
+    0 0 0 var(--pixel-border-size) var(--p-soil-mid),
+    0 0 0 2px var(--p-soil),
     0 var(--pixel-shadow-offset) 0 rgba(0,0,0,0.4),
     8px 8px 16px rgba(0,0,0,0.5);
   position: relative;
@@ -316,15 +383,15 @@ body {
       0deg,
       transparent,
       transparent 2px,
-      rgba(139, 69, 19, 0.03) 2px,
-      rgba(139, 69, 19, 0.03) 4px
+      rgba(90, 58, 34, 0.03) 2px,
+      rgba(90, 58, 34, 0.03) 4px
     ),
     repeating-linear-gradient(
       90deg,
       transparent,
       transparent 4px,
-      rgba(139, 69, 19, 0.02) 4px,
-      rgba(139, 69, 19, 0.02) 8px
+      rgba(90, 58, 34, 0.02) 4px,
+      rgba(90, 58, 34, 0.02) 8px
     );
 }
 
@@ -336,8 +403,8 @@ body {
   align-items: center;
   justify-content: space-between;
   padding: 12px 20px;
-  background: linear-gradient(180deg, var(--grass-mid) 0%, var(--grass-dark) 100%);
-  border-bottom: var(--pixel-border-size) solid var(--soil-dark);
+  background: linear-gradient(180deg, var(--p-green) 0%, var(--p-green-dark) 100%);
+  border-bottom: var(--pixel-border-size) solid var(--p-soil);
   box-shadow:
     inset 0 -2px 0 rgba(0,0,0,0.3),
     inset 0 2px 0 rgba(255,255,255,0.1);
@@ -371,9 +438,9 @@ body {
 .game-title {
   font-family: var(--font-pixel);
   font-size: 16px;
-  color: var(--gold-light);
+  color: var(--p-gold-light);
   text-shadow:
-    2px 2px 0 var(--soil-dark),
+    2px 2px 0 var(--p-soil),
     3px 3px 0 rgba(0,0,0,0.4);
   letter-spacing: 1px;
   line-height: 1.6;
@@ -393,7 +460,7 @@ body {
 
 .game-subtitle {
   font-size: 13px;
-  color: var(--parchment);
+  color: var(--p-parchment);
   text-shadow: 1px 1px 0 rgba(0,0,0,0.5);
   font-family: var(--font-body);
   opacity: 0.85;
@@ -407,8 +474,8 @@ body {
   justify-content: center;
   gap: 24px;
   padding: 8px 20px;
-  background: rgba(44, 62, 45, 0.7);
-  border-bottom: 2px solid rgba(0,0,0,0.2);
+  background: rgba(58, 125, 74, 0.25);
+  border-bottom: 2px solid rgba(90, 58, 34, 0.15);
   backdrop-filter: blur(2px);
 }
 
@@ -417,8 +484,8 @@ body {
   align-items: center;
   gap: 6px;
   font-size: 12px;
-  color: var(--parchment);
-  text-shadow: 1px 1px 0 rgba(0,0,0,0.5);
+  color: var(--p-text);
+  text-shadow: none;
 }
 
 .hud-icon {
@@ -432,8 +499,7 @@ body {
   flex: 1;
   overflow-y: auto;
   padding: 16px 20px;
-  background:
-    linear-gradient(135deg, var(--parchment) 0%, var(--parchment-dark) 100%);
+  background: rgba(240, 224, 200, 0.55);
   scroll-behavior: smooth;
 }
 
@@ -442,12 +508,12 @@ body {
 }
 
 .chat-area::-webkit-scrollbar-track {
-  background: var(--parchment-dark);
+  background: var(--p-parchment-dark);
 }
 
 .chat-area::-webkit-scrollbar-thumb {
-  background: var(--soil-light);
-  border: 1px solid var(--soil-dark);
+  background: var(--p-soil-light);
+  border: 1px solid var(--p-soil);
 }
 
 .message-row {
@@ -480,8 +546,8 @@ body {
   align-items: center;
   justify-content: center;
   font-size: 20px;
-  background: var(--wood);
-  border: 2px solid var(--soil-mid);
+  background: var(--p-wood);
+  border: 2px solid var(--p-soil-mid);
   box-shadow:
     inset -1px -1px 0 rgba(0,0,0,0.3),
     inset 1px 1px 0 rgba(255,255,255,0.2);
@@ -510,9 +576,9 @@ body {
 }
 
 .msg-bubble.user {
-  background: var(--user-bubble-bg);
+  background: var(--p-user-bg);
   color: #2A3A4A;
-  border: var(--pixel-border-size) solid var(--user-bubble-border);
+  border: var(--pixel-border-size) solid var(--p-user-border);
   box-shadow:
     inset -2px -2px 0 rgba(0,0,0,0.1),
     inset 2px 2px 0 rgba(255,255,255,0.4),
@@ -521,13 +587,13 @@ body {
 }
 
 .msg-bubble.bot {
-  background: var(--cream);
-  color: #3B2F2F;
-  border: var(--pixel-border-size) solid var(--soil-mid);
+  background: var(--p-cream);
+  color: var(--p-text);
+  border: var(--pixel-border-size) solid var(--p-soil-mid);
   box-shadow:
     inset -2px -2px 0 rgba(0,0,0,0.1),
     inset 2px 2px 0 rgba(255,255,255,0.5),
-    var(--pixel-shadow-offset) var(--pixel-shadow-offset) 0 rgba(139, 69, 19, 0.3);
+    var(--pixel-shadow-offset) var(--pixel-shadow-offset) 0 rgba(139, 94, 60, 0.3);
   border-radius: 4px 16px 16px 16px;
 }
 
@@ -540,7 +606,7 @@ body {
 }
 
 .bubble-content :deep(strong) {
-  color: var(--sunset);
+  color: var(--p-amber);
 }
 
 .bubble-content :deep(ul), .bubble-content :deep(ol) {
@@ -561,14 +627,14 @@ body {
 
 .bubble-content :deep(hr) {
   border: none;
-  border-top: 2px dashed var(--soil-light);
+  border-top: 2px dashed var(--p-soil-light);
   margin: 10px 0;
 }
 
 .typing-cursor {
   display: inline-block;
   animation: blink 1s steps(2) infinite;
-  color: var(--sunset);
+  color: var(--p-amber);
   font-weight: bold;
 }
 
@@ -583,10 +649,10 @@ body {
   align-items: center;
   gap: 4px;
   padding: 3px 10px;
-  background: var(--soil-dark);
-  color: var(--gold-light);
+  background: var(--p-green-dark);
+  color: var(--p-gold-light);
   font-size: 11px;
-  border: 1px solid var(--soil-mid);
+  border: 1px solid var(--p-soil-mid);
   box-shadow:
     inset 1px 1px 0 rgba(255,255,255,0.15),
     2px 2px 0 rgba(0,0,0,0.3);
@@ -603,7 +669,7 @@ body {
 .msg-time {
   margin-top: 4px;
   font-size: 11px;
-  color: var(--soil-mid);
+  color: var(--p-soil-mid);
   opacity: 0.7;
 }
 
@@ -612,8 +678,8 @@ body {
   position: relative;
   z-index: 1;
   padding: 10px 20px 14px;
-  background: linear-gradient(0deg, var(--grass-dark) 0%, var(--grass-mid) 100%);
-  border-top: var(--pixel-border-size) solid var(--soil-dark);
+  background: linear-gradient(0deg, var(--p-green-dark) 0%, var(--p-green) 100%);
+  border-top: var(--pixel-border-size) solid var(--p-soil);
   box-shadow:
     inset 0 2px 0 rgba(0,0,0,0.3),
     inset 0 4px 0 rgba(255,255,255,0.05);
@@ -642,7 +708,7 @@ body {
   font-size: 12px;
   font-weight: 600;
   padding: 8px 14px;
-  border: var(--pixel-border-size) solid var(--soil-dark);
+  border: var(--pixel-border-size) solid var(--p-soil);
   cursor: pointer;
   transition: all 0.1s steps(2);
   position: relative;
@@ -659,8 +725,8 @@ body {
 }
 
 .tag-btn {
-  background: var(--wood);
-  color: #3B2F2F;
+  background: var(--p-wood);
+  color: var(--p-text);
   box-shadow:
     inset -2px -2px 0 rgba(0,0,0,0.2),
     inset 2px 2px 0 rgba(255,255,255,0.3),
@@ -671,7 +737,7 @@ body {
 }
 
 .tag-btn:hover:not(:disabled) {
-  background: var(--wood-light);
+  background: var(--p-wood-light);
   transform: translate(-1px, -1px);
   box-shadow:
     inset -2px -2px 0 rgba(0,0,0,0.2),
@@ -684,23 +750,23 @@ body {
 }
 
 .send-btn {
-  background: var(--sunset);
+  background: var(--p-amber);
   color: white;
   text-shadow: 1px 1px 0 rgba(0,0,0,0.3);
   box-shadow:
     inset -2px -2px 0 rgba(0,0,0,0.3),
     inset 2px 2px 0 rgba(255,255,255,0.2),
-    3px 3px 0 #8B4A0A;
+    3px 3px 0 #7a4a20;
   white-space: nowrap;
 }
 
 .send-btn:hover:not(:disabled) {
-  background: var(--sunset-light);
+  background: var(--p-amber-light);
   transform: translate(-1px, -1px);
   box-shadow:
     inset -2px -2px 0 rgba(0,0,0,0.3),
     inset 2px 2px 0 rgba(255,255,255,0.2),
-    4px 4px 0 #8B4A0A;
+    4px 4px 0 #7a4a20;
 }
 
 .pixel-input {
@@ -708,9 +774,9 @@ body {
   padding: 10px 14px;
   font-size: 14px;
   font-family: var(--font-body);
-  background: var(--cream);
-  border: var(--pixel-border-size) solid var(--soil-mid);
-  color: #3B2F2F;
+  background: var(--p-cream);
+  border: var(--pixel-border-size) solid var(--p-soil-mid);
+  color: var(--p-text);
   outline: none;
   box-shadow:
     inset 3px 3px 0 rgba(0,0,0,0.1),
@@ -718,15 +784,15 @@ body {
 }
 
 .pixel-input:focus {
-  border-color: var(--sunset);
+  border-color: var(--p-amber);
   box-shadow:
     inset 3px 3px 0 rgba(0,0,0,0.1),
     inset -1px -1px 0 rgba(255,255,255,0.5),
-    0 0 0 2px rgba(217, 108, 6, 0.3);
+    0 0 0 2px rgba(196, 122, 50, 0.3);
 }
 
 .pixel-input::placeholder {
-  color: var(--soil-light);
+  color: var(--p-soil-light);
   opacity: 0.6;
 }
 

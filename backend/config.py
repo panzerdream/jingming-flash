@@ -1,5 +1,8 @@
 import os
+from pathlib import Path
 from pydantic_settings import BaseSettings
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent  # jingming/
 
 
 class Settings(BaseSettings):
@@ -12,10 +15,14 @@ class Settings(BaseSettings):
     chunk_overlap: int = 100
     backend_port: int = 8100
 
-    vector_db_path: str = "data/vector_db"
-    knowledge_path: str = "data/knowledge"
+    vector_db_path: str = str(PROJECT_ROOT / "data" / "vector_db")
+    knowledge_path: str = str(PROJECT_ROOT / "data" / "knowledge")
 
-    model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}
+    model_config = {
+        "env_file": ".env",
+        "env_file_encoding": "utf-8",
+        "extra": "ignore",
+    }
 
 
 settings = Settings()
