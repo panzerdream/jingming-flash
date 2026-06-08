@@ -151,6 +151,8 @@ async def query(req: QueryRequest):
 async def _sse_wrapper(generator: AsyncGenerator[dict, None]):
     async for data in generator:
         yield f"data: {json.dumps(data, ensure_ascii=False)}\n\n"
+    yield "data: [DONE]\n\n"
+    await asyncio.sleep(0.05)
 
 
 @app.post("/api/clear")
