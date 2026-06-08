@@ -21,9 +21,9 @@ from conversation import conversation_manager
 async def lifespan(app: FastAPI):
     try:
         count = vector_store.build_index()
-        print(f"[启动] FAISS 索引就绪，共 {count} 个文档块")
+        print(f"[启动] BM25 索引就绪，共 {count} 个文档块")
     except Exception as e:
-        print(f"[启动] FAISS 索引构建失败: {e}")
+        print(f"[启动] BM25 索引构建失败: {e}")
         print("[启动] 请确保 DEEPSEEK_API_KEY 已正确设置")
     yield
 
@@ -71,7 +71,7 @@ class ClearRequest(BaseModel):
 async def health():
     return {
         "status": "ok",
-        "index_size": vector_store.index.ntotal if vector_store.index else 0,
+        "index_size": len(vector_store.chunks),
     }
 
 
@@ -88,12 +88,14 @@ async def query(req: QueryRequest):
         if category == "闲聊":
             context = ""
         else:
-            results = vector_store.search(req.query)
+            results = vector_store.search(req.query, category=category)
             if results:
+                max_score = results[0][1]
+                threshold = max_score * 0.5
                 context = "\n\n".join(
                     f"[来源: {chunk.source_file}]\n{chunk.content}"
                     for chunk, score in results
-                    if score > 0.3
+                    if score >= threshold
                 )
             else:
                 context = ""
@@ -149,6 +151,8 @@ async def query(req: QueryRequest):
 async def _sse_wrapper(generator: AsyncGenerator[dict, None]):
     async for data in generator:
         yield f"data: {json.dumps(data, ensure_ascii=False)}\n\n"
+    yield "data: [DONE]\n\n"
+    await asyncio.sleep(0.05)
 
 
 @app.post("/api/clear")

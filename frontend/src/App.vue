@@ -31,7 +31,7 @@ onMounted(() => {
   messages.value = [...welcomeMessages]
 })
 
-async function sendMessage() {
+function sendMessage() {
   const text = inputText.value.trim()
   if (!text || isLoading.value) return
 
@@ -40,47 +40,61 @@ async function sendMessage() {
   isLoading.value = true
   streamingContent.value = ''
   currentIntent.value = null
-  await scrollToBottom()
+  scrollToBottom()
 
   const botMsg = { role: 'bot', content: '', intent: null }
   messages.value.push(botMsg)
   const botIndex = messages.value.length - 1
 
-  try {
-    const response = await fetch(`${API_BASE}/query`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query: text, session_id: sessionId.value }),
-    })
+  const xhr = new XMLHttpRequest()
+  xhr.open('POST', `${API_BASE}/query`, true)
+  xhr.setRequestHeader('Content-Type', 'application/json')
 
-    const reader = response.body.getReader()
-    const decoder = new TextDecoder()
-    let buffer = ''
+  let lastLen = 0
+  let buffer = ''
 
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) break
+  xhr.onprogress = () => {
+    const newText = xhr.responseText.substring(lastLen)
+    lastLen = xhr.responseText.length
+    buffer += newText
 
-      buffer += decoder.decode(value, { stream: true })
-      const lines = buffer.split('\n')
-      buffer = lines.pop() || ''
+    const lines = buffer.split('\n')
+    buffer = lines.pop() || ''
 
-      for (const line of lines) {
-        if (!line.startsWith('data: ')) continue
+    for (const line of lines) {
+      if (!line.startsWith('data: ')) continue
+      try {
+        const data = JSON.parse(line.slice(6))
+        handleSSE(data, botIndex)
+      } catch (e) {
+        // skip malformed lines
+      }
+    }
+  }
+
+  xhr.onload = () => {
+    if (buffer) {
+      const line = buffer.trim()
+      if (line.startsWith('data: ')) {
         try {
           const data = JSON.parse(line.slice(6))
           handleSSE(data, botIndex)
-        } catch (e) {
-          // skip malformed lines
-        }
+        } catch (e) {}
       }
     }
-  } catch (e) {
-    messages.value[botIndex].content = '😢 网络出错了，请稍后再试~'
-  } finally {
     isLoading.value = false
     streamingContent.value = ''
   }
+
+  xhr.onerror = () => {
+    if (!messages.value[botIndex].content) {
+      messages.value[botIndex].content = '😢 网络出错了，请稍后再试~'
+    }
+    isLoading.value = false
+    streamingContent.value = ''
+  }
+
+  xhr.send(JSON.stringify({ query: text, session_id: sessionId.value }))
 }
 
 function handleSSE(data, botIndex) {
