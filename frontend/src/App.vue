@@ -518,15 +518,19 @@ html[data-theme="night"] .game-footer {
 .game-header {
   position: relative;
   z-index: 1;
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
   padding: 12px 20px;
   background: linear-gradient(180deg, var(--p-green) 0%, var(--p-green-dark) 100%);
   border-bottom: var(--pixel-border-size) solid var(--p-soil);
   box-shadow:
     inset 0 -2px 0 rgba(0,0,0,0.3),
     inset 0 2px 0 rgba(255,255,255,0.1);
+}
+
+.header-right {
+  justify-self: end;
 }
 
 .header-decoration {
