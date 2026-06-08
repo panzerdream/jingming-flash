@@ -9,3 +9,6 @@ jieba
 rank-bm25
 faiss-cpu
 sentence-transformers
+sqlalchemy
+bcrypt
+pyjwt

@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     chunk_overlap: int = 100
     backend_port: int = 8100
 
+    jwt_secret: str = "jingming-dev-secret-key-32-bytes-long!!"
+
     vector_db_path: str = str(PROJECT_ROOT / "data" / "vector_db")
     knowledge_path: str = str(PROJECT_ROOT / "data" / "knowledge")
 
