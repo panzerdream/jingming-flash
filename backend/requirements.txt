@@ -7,3 +7,5 @@ sse-starlette==2.2.1
 python-multipart==0.0.19
 jieba
 rank-bm25
+faiss-cpu
+sentence-transformers
